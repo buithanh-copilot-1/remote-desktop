@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'" />
+  <title>RemoteDesk – Đang được điều khiển</title>
+  <link rel="stylesheet" href="./styles.css" />
+  <style>
+    body { background: transparent; }
+    .banner {
+      height: 80px; display: flex; align-items: center; gap: 14px; padding: 0 16px;
+      background: #fcfcfc; border: 1px solid #d6d6d6; border-radius: 8px; -webkit-app-region: drag;
+    }
+    .banner button { -webkit-app-region: no-drag; }
+    .icon { width: 40px; height: 40px; flex-shrink: 0; border-radius: 6px; background: #e9f1fa; display: flex; align-items: center; justify-content: center; }
+  </style>
+</head>
+<body>
+  <div class="banner" role="status">
+    <div class="icon">
+      <svg width="20" height="20" viewBox="0 0 16 16" fill="none" stroke="#005fb8" stroke-width="1.2" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="9" rx="1.5"/><path d="M5.5 14h5M8 11.5V14"/><circle cx="8" cy="7" r="1.5" fill="#005fb8" stroke="none"/></svg>
+    </div>
+    <div style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+      <strong style="font-weight: 600" id="headline">Máy tính đang được điều khiển từ xa</strong>
+      <span class="caption"><span id="peer"></span> · <span id="elapsed">00:00:00</span></span>
+    </div>
+    <button class="btn" id="pause">Tạm dừng</button>
+    <button class="btn danger" id="disconnect">Ngắt kết nối</button>
+  </div>
+  <script type="module" src="./banner.ts"></script>
+</body>
+</html>

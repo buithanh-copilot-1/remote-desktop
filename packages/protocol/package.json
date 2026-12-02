@@ -1,0 +1,11 @@
+{
+  "name": "@remotedesk/protocol",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Kiểu dữ liệu dùng chung cho tin nhắn signaling và DataChannel (chỉ có type, không có code chạy)",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  }
+}

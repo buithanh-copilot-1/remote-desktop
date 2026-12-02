@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#f3f3f3" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>RemoteDesk</title>
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="/icon.svg" />
+  <link rel="stylesheet" href="/src/styles.css" />
+</head>
+<body>
+  <!-- Màn hình kết nối -->
+  <main id="screen-connect" class="connect">
+    <header class="topbar">
+      <span class="brand">
+        <svg width="20" height="20" viewBox="0 0 16 16" aria-hidden="true"><rect x="1" y="2" width="14" height="10" rx="2" fill="#005fb8"/><rect x="5" y="13" width="6" height="1.5" rx="0.75" fill="#5d5d5d"/></svg>
+        RemoteDesk
+      </span>
+      <span class="caption" id="server-status"><span class="dot wait"></span> Đang kết nối máy chủ…</span>
+    </header>
+
+    <h1 class="title">Kết nối tới máy tính</h1>
+
+    <form class="card" id="connect-form" autocomplete="off">
+      <div class="field">
+        <label for="m-id">ID máy tính</label>
+        <input class="input big" id="m-id" inputmode="numeric" placeholder="000 000 000" required />
+      </div>
+      <div class="field">
+        <label for="m-pass">Mật khẩu</label>
+        <input class="input" id="m-pass" type="password" placeholder="Nhập mật khẩu" autocapitalize="off" required />
+      </div>
+      <label class="row toggle-row">Chỉ xem, không điều khiển
+        <span class="toggle"><input type="checkbox" id="m-viewonly" /><span></span></span>
+      </label>
+      <p class="error" id="connect-error" role="alert"></p>
+      <button class="btn primary big" type="submit">Kết nối</button>
+    </form>
+
+    <section>
+      <h2 class="section-title">Gần đây</h2>
+      <div id="recent" class="list"><p class="caption" id="recent-empty">Máy bạn đã kết nối sẽ hiện ở đây.</p></div>
+    </section>
+
+    <div class="infobar">Xoay ngang điện thoại để xem màn hình rõ hơn. Có thể thêm trang này vào màn hình chính để mở nhanh như app.</div>
+  </main>
+
+  <!-- Màn hình điều khiển -->
+  <section id="screen-session" class="session hidden">
+    <div class="stage" id="stage">
+      <video id="video" autoplay playsinline muted></video>
+    </div>
+
+    <div class="toolbar" role="toolbar" aria-label="Lệnh">
+      <span class="status"><span class="dot wait" id="st-dot"></span><span id="st-text">Đang kết nối</span></span>
+      <span class="sep" aria-hidden="true"></span>
+      <div class="segmented" role="group" aria-label="Cách điều khiển">
+        <button id="mode-touch" aria-pressed="false">Chạm</button>
+        <button id="mode-pad" aria-pressed="true">Touchpad</button>
+      </div>
+      <span class="sep" aria-hidden="true"></span>
+      <button class="icon-btn" id="btn-keyboard" aria-label="Bàn phím">
+        <svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.1" aria-hidden="true"><rect x="1" y="4" width="14" height="8" rx="1.5"/><path d="M4 6.5h.01M6.5 6.5h.01M9 6.5h.01M11.5 6.5h.01M5 9.5h6"/></svg>
+      </button>
+      <button class="icon-btn" id="btn-help" aria-label="Hướng dẫn cử chỉ">?</button>
+      <button class="btn danger" id="btn-disconnect">Ngắt</button>
+    </div>
+
+    <div class="gesture-card" id="gesture-card">
+      <div class="row"><strong>Cử chỉ</strong><button class="icon-btn small" id="gesture-close" aria-label="Đóng">×</button></div>
+      <div id="gesture-pad">
+        <div class="row"><span>Di chuột</span><span class="caption">kéo 1 ngón</span></div>
+        <div class="row"><span>Click trái</span><span class="caption">chạm 1 ngón</span></div>
+        <div class="row"><span>Click phải</span><span class="caption">chạm 2 ngón</span></div>
+        <div class="row"><span>Cuộn</span><span class="caption">kéo 2 ngón</span></div>
+        <div class="row"><span>Kéo thả</span><span class="caption">giữ rồi kéo</span></div>
+      </div>
+      <div id="gesture-touch" class="hidden">
+        <div class="row"><span>Click</span><span class="caption">chạm vào chỗ đó</span></div>
+        <div class="row"><span>Click phải</span><span class="caption">chạm giữ</span></div>
+        <div class="row"><span>Kéo thả</span><span class="caption">chạm rồi kéo</span></div>
+        <div class="row"><span>Cuộn</span><span class="caption">kéo 2 ngón</span></div>
+      </div>
+      <div class="row"><span>Phóng to</span><span class="caption">chụm 2 ngón</span></div>
+    </div>
+
+    <div class="mouse-buttons" id="mouse-buttons">
+      <button class="btn" id="btn-left">Trái</button>
+      <button class="btn" id="btn-right">Phải</button>
+    </div>
+
+    <!-- Thanh phím đặc biệt: hiện khi mở bàn phím -->
+    <div class="keys hidden" id="keys">
+      <div class="keys-row five">
+        <button data-key="Escape">Esc</button>
+        <button data-key="Tab">Tab</button>
+        <button data-mod="ControlLeft" aria-pressed="false">Ctrl</button>
+        <button data-mod="AltLeft" aria-pressed="false">Alt</button>
+        <button data-mod="MetaLeft" aria-pressed="false" aria-label="Phím Windows">Win</button>
+      </div>
+      <div class="keys-row six">
+        <button data-key="ArrowLeft" aria-label="Mũi tên trái">←</button>
+        <button data-key="ArrowUp" aria-label="Mũi tên lên">↑</button>
+        <button data-key="ArrowDown" aria-label="Mũi tên xuống">↓</button>
+        <button data-key="ArrowRight" aria-label="Mũi tên phải">→</button>
+        <button data-key="Delete">Del</button>
+        <button data-key="Backspace" aria-label="Xóa lùi">⌫</button>
+      </div>
+      <div class="chips">
+        <button data-combo="ControlLeft,KeyC">Ctrl+C</button>
+        <button data-combo="ControlLeft,KeyV">Ctrl+V</button>
+        <button data-combo="ControlLeft,KeyZ">Ctrl+Z</button>
+        <button data-combo="AltLeft,Tab">Alt+Tab</button>
+        <button data-combo="MetaLeft,KeyD">Win+D</button>
+        <button data-combo="ControlLeft,ShiftLeft,Escape">Task Manager</button>
+      </div>
+      <p class="caption" id="mod-hint"></p>
+      <textarea id="kb-input" class="kb-input" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="Gõ chữ gửi sang máy tính"></textarea>
+    </div>
+
+    <div class="overlay" id="overlay">
+      <div class="card">
+        <h2 id="overlay-title">Đang kết nối…</h2>
+        <p class="caption" id="overlay-text"></p>
+        <button class="btn" id="overlay-back">Quay lại</button>
+      </div>
+    </div>
+  </section>
+
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

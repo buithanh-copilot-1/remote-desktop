@@ -1,0 +1,124 @@
+/* Giao diện theo chuẩn Windows 11 (Fluent Design), khớp với file thiết kế. */
+:root {
+  --accent: #005fb8;
+  --accent-hover: #1a6fc2;
+  --danger: #c42b1c;
+  --success: #0f7b0f;
+  --text: #1a1a1a;
+  --text-2: #5d5d5d;
+  --stroke: #e5e5e5;
+  --stroke-strong: #868686;
+  --layer: #f9f9f9;
+  --card: #ffffff;
+  --mica-fallback: #f3f3f3;
+  --radius-card: 8px;
+  --radius-ctl: 4px;
+  font-family: 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
+  font-size: 14px;
+  color: var(--text);
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+/* Nền trong suốt để thấy Mica; máy không hỗ trợ thì dùng màu xám. */
+body { background: transparent; overflow: hidden; }
+body.no-mica { background: var(--mica-fallback); }
+button, input, select { font: inherit; color: inherit; }
+h1, h2, h3, p { margin: 0; }
+
+.titlebar {
+  height: 32px; display: flex; align-items: center; gap: 10px; padding-left: 14px;
+  font-size: 12px; -webkit-app-region: drag; user-select: none;
+  /* Chừa chỗ cho 3 nút hệ thống (titleBarOverlay). */
+  padding-right: 140px;
+}
+.titlebar .logo { width: 16px; height: 16px; }
+
+.shell { display: flex; height: calc(100% - 32px); }
+.nav { width: 200px; flex-shrink: 0; display: flex; flex-direction: column; gap: 4px; padding: 4px 6px 8px; }
+.nav a {
+  position: relative; height: 36px; display: flex; align-items: center; gap: 12px; padding: 0 12px;
+  border-radius: var(--radius-ctl); color: var(--text); text-decoration: none;
+}
+.nav a:hover { background: rgba(0, 0, 0, 0.04); }
+.nav a[aria-current='page'] { background: rgba(0, 0, 0, 0.06); }
+.nav a[aria-current='page']::before {
+  content: ''; position: absolute; left: 0; top: 10px; width: 3px; height: 16px; border-radius: 2px; background: var(--accent);
+}
+.nav .bottom { margin-top: auto; }
+
+.content {
+  flex: 1; min-width: 0; overflow: auto; padding: 20px 28px; background: var(--layer);
+  border-top: 1px solid var(--stroke); border-left: 1px solid var(--stroke); border-top-left-radius: 8px;
+  display: flex; flex-direction: column; gap: 14px;
+}
+.page-title { font-family: 'Segoe UI Variable Display', 'Segoe UI', system-ui, sans-serif; font-size: 28px; font-weight: 600; line-height: 36px; }
+.grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.card { background: var(--card); border: 1px solid var(--stroke); border-radius: var(--radius-card); padding: 16px; display: flex; flex-direction: column; gap: 8px; }
+.card h2 { font-size: 14px; font-weight: 600; }
+.caption { font-size: 12px; color: var(--text-2); }
+.big-id { font-family: 'Segoe UI Variable Display', 'Segoe UI', system-ui, sans-serif; font-size: 28px; font-weight: 600; letter-spacing: 0.02em; }
+.big-pass { font-size: 20px; font-weight: 600; letter-spacing: 0.08em; }
+.row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.divider-top { margin-top: auto; padding-top: 12px; border-top: 1px solid #ebebeb; }
+
+.btn {
+  height: 32px; min-width: 32px; padding: 0 12px; border-radius: var(--radius-ctl); cursor: pointer;
+  border: 1px solid var(--stroke); border-bottom-color: #cccccc; background: #fbfbfb; color: var(--text);
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+}
+.btn:hover { background: #f6f6f6; }
+.btn:disabled { opacity: 0.5; cursor: default; }
+.btn.primary { background: var(--accent); color: #fff; border-color: rgba(0, 0, 0, 0.1); min-width: 120px; }
+.btn.primary:hover { background: var(--accent-hover); }
+.btn.danger { background: var(--danger); color: #fff; border-color: rgba(0, 0, 0, 0.1); }
+.btn.subtle { background: transparent; border-color: transparent; }
+.btn.subtle:hover { background: rgba(0, 0, 0, 0.05); }
+
+.field { display: flex; flex-direction: column; gap: 6px; }
+.input {
+  height: 32px; padding: 0 10px; border: 1px solid var(--stroke); border-bottom: 1px solid var(--stroke-strong);
+  border-radius: var(--radius-ctl); background: #fff; outline: none;
+}
+.input:focus { border-bottom: 2px solid var(--accent); }
+
+/* Nút gạt kiểu Windows 11 */
+.toggle { position: relative; width: 40px; height: 20px; flex-shrink: 0; }
+.toggle input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+.toggle span { position: absolute; inset: 0; border-radius: 10px; border: 1px solid var(--text-2); background: #fff; transition: background 0.15s; }
+.toggle span::after { content: ''; position: absolute; top: 4px; left: 4px; width: 10px; height: 10px; border-radius: 5px; background: var(--text-2); transition: left 0.15s; }
+.toggle input:checked + span { background: var(--accent); border-color: var(--accent); }
+.toggle input:checked + span::after { left: 23px; width: 12px; height: 12px; top: 3px; background: #fff; }
+
+.radios { display: flex; gap: 20px; }
+.radios label { display: flex; align-items: center; gap: 8px; }
+.radios input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
+
+.list-row {
+  height: 52px; width: 100%; display: flex; align-items: center; gap: 14px; padding: 0 16px; text-align: left;
+  border: 1px solid var(--stroke); border-radius: var(--radius-ctl); background: #fff; cursor: pointer;
+}
+.list-row:hover { background: #fbfbfb; }
+.list-row .main { flex: 1; display: flex; flex-direction: column; }
+
+.infobar { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border-radius: 4px; font-size: 13px; line-height: 18px; }
+.infobar.warning { background: #fff4ce; border: 1px solid #f1e3a8; }
+.infobar.error { background: #fde7e9; border: 1px solid #f4c7cc; }
+.infobar.info { background: #f6fafe; border: 1px solid #d3e3f5; }
+.hidden { display: none !important; }
+
+.status-dot { width: 8px; height: 8px; border-radius: 4px; display: inline-block; }
+.status-dot.on { background: var(--success); }
+.status-dot.off { background: #8a8a8a; }
+.status-dot.wait { background: #9d5d00; }
+
+/* Hộp thoại kiểu ContentDialog */
+.dialog-backdrop { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.3); display: flex; align-items: center; justify-content: center; z-index: 50; }
+.dialog { width: 440px; background: #fff; border: 1px solid #c8c8c8; border-radius: 8px; overflow: hidden; box-shadow: 0 32px 64px rgba(0, 0, 0, 0.19); }
+.dialog .body { padding: 24px 24px 20px; display: flex; flex-direction: column; gap: 10px; }
+.dialog h1 { font-family: 'Segoe UI Variable Display', 'Segoe UI', system-ui, sans-serif; font-size: 20px; font-weight: 600; line-height: 28px; }
+.dialog .footer { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 24px; background: #f3f3f3; border-top: 1px solid var(--stroke); }
+.dialog fieldset { border: 0; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.dialog legend { padding: 0; margin-bottom: 8px; font-weight: 600; }
+.dialog label { display: flex; align-items: center; gap: 10px; }
+.dialog input[type='checkbox'] { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }

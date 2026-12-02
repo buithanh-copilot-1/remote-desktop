@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta http-equiv="Content-Security-Policy"
+    content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' ws: wss:; media-src 'self' blob: mediastream:; img-src 'self' data:" />
+  <title>RemoteDesk</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="titlebar">
+    <svg class="logo" viewBox="0 0 16 16" aria-hidden="true"><rect x="1" y="2" width="14" height="10" rx="2" fill="#005fb8"/><rect x="5" y="13" width="6" height="1.5" rx="0.75" fill="#5d5d5d"/></svg>
+    RemoteDesk
+  </div>
+
+  <div class="shell">
+    <nav class="nav" aria-label="Điều hướng">
+      <a href="#connect" data-view="connect" aria-current="page">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.1" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="9" rx="1.5"/><path d="M5.5 14h5M8 11.5V14"/></svg>
+        Kết nối
+      </a>
+      <a href="#history" data-view="history">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.1" aria-hidden="true"><circle cx="8" cy="8" r="6.5"/><path d="M8 4.5V8l2.5 1.5"/></svg>
+        Lịch sử
+      </a>
+      <a href="#settings" data-view="settings" class="bottom">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.1" aria-hidden="true"><circle cx="8" cy="8" r="2.2"/><path d="M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4"/></svg>
+        Cài đặt
+      </a>
+    </nav>
+
+    <main class="content">
+      <!-- Kết nối -->
+      <section id="view-connect" data-page>
+        <div class="row" style="margin-bottom: 14px">
+          <h1 class="page-title">Kết nối</h1>
+          <span class="caption" id="server-status"><span class="status-dot wait"></span> Đang kết nối máy chủ…</span>
+        </div>
+
+        <div class="grid-2">
+          <section class="card" style="min-height: 252px">
+            <h2>Máy này</h2>
+            <span class="caption" style="margin-top: 4px">ID của bạn</span>
+            <div class="row">
+              <span class="big-id" id="my-id">— — —</span>
+              <button class="btn subtle" id="copy-id" aria-label="Sao chép ID và mật khẩu" title="Sao chép">
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.1" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="9" rx="1.5"/><path d="M10.5 3.5v-1a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h1"/></svg>
+              </button>
+            </div>
+            <span class="caption">Mật khẩu tạm thời</span>
+            <div class="row">
+              <span class="big-pass" id="my-pass">······</span>
+              <button class="btn subtle" id="new-pass" aria-label="Tạo mật khẩu mới" title="Tạo mật khẩu mới">
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.1" aria-hidden="true"><path d="M13.5 8A5.5 5.5 0 1 1 11.9 4.1"/><path d="M12.5 1.5v3h-3"/></svg>
+              </button>
+            </div>
+            <label class="row divider-top">
+              Cho phép người khác kết nối
+              <span class="toggle"><input type="checkbox" id="allow-incoming" checked aria-label="Cho phép người khác kết nối" /><span></span></span>
+            </label>
+          </section>
+
+          <form class="card" id="connect-form" style="min-height: 252px" autocomplete="off">
+            <h2>Điều khiển máy khác</h2>
+            <div class="field">
+              <label for="partner-id">ID máy đối tác</label>
+              <input class="input" id="partner-id" inputmode="numeric" placeholder="000 000 000" required />
+            </div>
+            <div class="field">
+              <label for="partner-pass">Mật khẩu</label>
+              <input class="input" id="partner-pass" type="password" placeholder="Nhập mật khẩu" required />
+            </div>
+            <div class="radios" role="radiogroup" aria-label="Chế độ">
+              <label><input type="radio" name="mode" value="control" checked />Điều khiển</label>
+              <label><input type="radio" name="mode" value="view" />Chỉ xem</label>
+            </div>
+            <div class="row" style="margin-top: auto">
+              <span class="caption" id="connect-error" role="alert"></span>
+              <button class="btn primary" type="submit">Kết nối</button>
+            </div>
+          </form>
+        </div>
+
+        <h2 style="font-size: 14px; font-weight: 600; margin: 18px 0 8px">Gần đây</h2>
+        <div id="recent" style="display: flex; flex-direction: column; gap: 4px">
+          <p class="caption" id="recent-empty">Chưa có máy nào. Máy bạn kết nối sẽ hiện ở đây.</p>
+        </div>
+      </section>
+
+      <!-- Lịch sử -->
+      <section id="view-history" data-page class="hidden">
+        <h1 class="page-title" style="margin-bottom: 14px">Lịch sử phiên</h1>
+        <p class="caption" style="margin-bottom: 10px">Ghi lại ai đã điều khiển máy này và máy này đã điều khiển máy nào.</p>
+        <div id="history" style="display: flex; flex-direction: column; gap: 4px"></div>
+      </section>
+
+      <!-- Cài đặt -->
+      <section id="view-settings" data-page class="hidden">
+        <h1 class="page-title" style="margin-bottom: 14px">Cài đặt</h1>
+        <form class="card" id="settings-form">
+          <h2>Máy chủ signaling</h2>
+          <div class="field">
+            <label for="server-url">Địa chỉ WebSocket</label>
+            <input class="input" id="server-url" placeholder="wss://ten-project.vercel.app/api/ws" required />
+            <span class="caption">Chạy thử trên máy: ws://localhost:8787. Sau khi deploy Vercel: wss://&lt;project&gt;.vercel.app/api/ws</span>
+          </div>
+          <div class="row">
+            <span class="caption" id="settings-msg"></span>
+            <button class="btn primary" type="submit">Lưu và kết nối lại</button>
+          </div>
+        </form>
+      </section>
+    </main>
+  </div>
+
+  <!-- Hộp thoại yêu cầu kết nối đến -->
+  <div class="dialog-backdrop hidden" id="incoming" role="dialog" aria-modal="true" aria-labelledby="incoming-title">
+    <div class="dialog">
+      <div class="body">
+        <h1 id="incoming-title">Cho phép điều khiển máy này?</h1>
+        <p><strong id="incoming-name"></strong> đang yêu cầu điều khiển máy tính của bạn. Chỉ chấp nhận nếu bạn biết người này.</p>
+        <div class="infobar warning">Tự động từ chối sau <strong id="incoming-countdown">30</strong> giây.</div>
+        <fieldset>
+          <legend>Cho phép</legend>
+          <label><input type="checkbox" id="perm-input" checked />Chuột và bàn phím</label>
+          <label><input type="checkbox" id="perm-clipboard" checked disabled />Clipboard (sắp có)</label>
+          <label><input type="checkbox" id="perm-files" disabled />Truyền file (sắp có)</label>
+        </fieldset>
+      </div>
+      <div class="footer">
+        <button class="btn primary" id="incoming-accept">Chấp nhận</button>
+        <button class="btn" id="incoming-decline">Từ chối</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./main.ts"></script>
+</body>
+</html>

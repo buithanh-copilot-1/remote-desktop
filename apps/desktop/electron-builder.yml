@@ -1,0 +1,20 @@
+appId: com.remotedesk.app
+productName: RemoteDesk
+directories:
+  output: release
+files:
+  - out/**
+  - package.json
+win:
+  target:
+    - nsis
+    - portable
+  # Ký số (Giai đoạn 6): điền thông tin chứng chỉ để SmartScreen và antivirus không chặn.
+  # signtoolOptions:
+  #   certificateSubjectName: "Tên công ty của bạn"
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+portable:
+  artifactName: RemoteDesk-${version}-portable.exe
