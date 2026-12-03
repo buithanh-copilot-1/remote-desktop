@@ -6,7 +6,9 @@ import { watchClipboard, writeClipboard } from './clipboard';
 import { currentDisplay, listDisplays, resetDisplay, selectDisplay } from './displays';
 import { abortAll, abortFile, beginFile, endFile, showInFolder, writeFile } from './files';
 import { getScreenInfo, handleInput, releaseAllInput } from './input';
+import { installCrashLogging } from './logger';
 import { store, type AppData, type SessionLogEntry } from './store';
+import { installUpdateNow, startAutoUpdate } from './updater';
 
 let mainWindow: BrowserWindow | null = null;
 let bannerWindow: BrowserWindow | null = null;
@@ -111,6 +113,9 @@ function hideBanner() {
 
 function registerIpc() {
   ipcMain.handle('app:info', () => ({ hostName: hostname(), version: app.getVersion() }));
+  ipcMain.on('update:install', (e) => {
+    if (e.sender === mainWindow?.webContents) installUpdateNow();
+  });
   ipcMain.handle('store:get', () => store.get());
   ipcMain.handle('store:update', (_e, patch: Partial<AppData>) => {
     // Chỉ cho renderer sửa các trường an toàn.
@@ -186,6 +191,7 @@ function registerDisplayMedia() {
 }
 
 app.setAppUserModelId('com.remotedesk.app');
+installCrashLogging();
 
 // Chỉ chạy một bản: mở lần hai thì đưa cửa sổ cũ lên trước.
 if (!app.requestSingleInstanceLock()) {
@@ -202,6 +208,7 @@ if (!app.requestSingleInstanceLock()) {
     registerIpc();
     registerDisplayMedia();
     createMainWindow();
+    startAutoUpdate((version) => mainWindow?.webContents.send('update:ready', version));
   });
 
   app.on('before-quit', () => {

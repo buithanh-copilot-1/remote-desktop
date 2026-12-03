@@ -18,3 +18,8 @@ nsis:
   allowToChangeInstallationDirectory: true
 portable:
   artifactName: RemoteDesk-${version}-portable.exe
+publish:
+  provider: github
+  # Đổi thành tài khoản/repo thật chứa bản phát hành.
+  owner: buithanh-copilot-1
+  repo: remote-desktop

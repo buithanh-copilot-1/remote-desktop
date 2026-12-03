@@ -108,7 +108,8 @@ Việc còn mở (cần thử trên Windows thật):
 - [ ] **Tọa độ trên màn hình scale 125%/150%**: đã chuyển sang `screen.dipToScreenPoint`, cần thử thực tế (`toPhysical()` trong `apps/desktop/src/main/input.ts`).
 - [ ] **Gõ tiếng Việt từ điện thoại** (`{ t: 'text' }`) đang dùng `keyboard.type()` của nut-js; nếu ký tự có dấu không ra, cần viết thêm native addon gọi `SendInput` với `KEYEVENTF_UNICODE`.
 - [ ] Gửi file theo chiều ngược lại (từ máy được điều khiển sang máy điều khiển), clipboard dạng ảnh.
-- [ ] Ký số bộ cài, auto-update (Giai đoạn 6).
+- [x] Tự cập nhật qua GitHub Releases (`electron-updater`, tải ngầm, cài khi thoát app) và log lỗi ra `%APPDATA%\RemoteDesk\logs\main.log` (Giai đoạn 6)
+- [ ] Ký số bộ cài (cần chứng chỉ code signing), crash report lên Sentry (cần DSN), đẩy bản phát hành lên GitHub bằng `electron-builder --publish always`.
 - [ ] Windows service để điều khiển màn hình khóa và UAC (sau MVP).
 
 ## Lưu ý pháp lý và bảo mật
