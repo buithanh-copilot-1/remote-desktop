@@ -11,6 +11,7 @@ const api = {
     ipcRenderer.on('update:ready', (_e: unknown, version: string) => fn(version));
   },
   installUpdate: () => ipcRenderer.send('update:install'),
+  log: (message: string) => ipcRenderer.send('log:write', message),
   getData: () => ipcRenderer.invoke('store:get'),
   updateData: (patch: Record<string, unknown>) => ipcRenderer.invoke('store:update', patch),
   addLog: (entry: Record<string, unknown>) => ipcRenderer.invoke('store:log', entry),

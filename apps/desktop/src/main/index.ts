@@ -6,7 +6,7 @@ import { watchClipboard, writeClipboard } from './clipboard';
 import { currentDisplay, listDisplays, resetDisplay, selectDisplay } from './displays';
 import { abortAll, abortFile, beginFile, endFile, showInFolder, writeFile } from './files';
 import { getScreenInfo, handleInput, releaseAllInput } from './input';
-import { installCrashLogging } from './logger';
+import { installCrashLogging, log } from './logger';
 import { store, type AppData, type SessionLogEntry } from './store';
 import { installUpdateNow, startAutoUpdate } from './updater';
 
@@ -113,6 +113,9 @@ function hideBanner() {
 
 function registerIpc() {
   ipcMain.handle('app:info', () => ({ hostName: hostname(), version: app.getVersion() }));
+  ipcMain.on('log:write', (_e, message: unknown) => {
+    if (typeof message === 'string') log.info(message.slice(0, 500));
+  });
   ipcMain.on('update:install', (e) => {
     if (e.sender === mainWindow?.webContents) installUpdateNow();
   });

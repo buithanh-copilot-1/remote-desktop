@@ -100,6 +100,30 @@ async function main() {
   host.on('password', (p) => ($('my-pass').textContent = p));
 
   let current: { peerName: string; startedAt: number } | null = null;
+  // Thống kê video đang gửi: FPS, Mbps, độ trễ; lý do hạ chất lượng (cpu/bandwidth) cũng ghi vào log.
+  let prevStats: { bytes: number; at: number } | undefined;
+  let tick = 0;
+  setInterval(async () => {
+    if (!current) {
+      prevStats = undefined;
+      return;
+    }
+    const st = await host.getStats(prevStats).catch(() => null);
+    if (!st) return;
+    prevStats = { bytes: st.bytes, at: st.at };
+    const limit = st.limitedBy === 'cpu' ? 'CPU quá tải' : st.limitedBy === 'bandwidth' ? 'mạng chậm' : '';
+    const parts = [
+      st.fps !== null ? st.fps + ' FPS' : '… FPS',
+      st.mbps !== null ? st.mbps.toFixed(1) + ' Mbps' : '… Mbps',
+      st.rttMs !== null ? st.rttMs + ' ms' : '… ms',
+      st.width && st.height ? st.width + '×' + st.height : '',
+      st.relayed ? 'qua relay' : 'trực tiếp',
+      limit ? 'bị hạ chất lượng: ' + limit : '',
+    ].filter(Boolean);
+    $('host-stats').textContent = parts.join(' · ');
+    if (++tick % 5 === 0) api.log('stats ' + parts.join(' | '));
+  }, 1000);
+
   host.on('session', (s) => {
     $('session-card').classList.toggle('hidden', !s);
     if (s) {

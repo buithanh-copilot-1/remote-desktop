@@ -42,6 +42,19 @@ export interface HostOptions {
   fileSink?: FileSink;
 }
 
+export interface HostStats {
+  rttMs: number | null;
+  fps: number | null;
+  mbps: number | null;
+  width: number | null;
+  height: number | null;
+  relayed: boolean;
+  /** Vì sao bộ mã hóa hạ chất lượng: 'none' | 'cpu' | 'bandwidth' | 'other'. */
+  limitedBy: string | null;
+  bytes: number;
+  at: number;
+}
+
 export interface ActiveSession {
   peer: Address;
   name: string;
@@ -135,6 +148,32 @@ export class HostController extends Emitter<Events> {
     this.paused = paused;
     this.emit('paused', paused);
     this.sendControl({ t: 'paused', paused });
+  }
+
+  /** Thống kê video đang gửi đi. `prev` là lần đọc trước, dùng để tính Mbps. */
+  async getStats(prev?: { bytes: number; at: number }): Promise<HostStats> {
+    const out: HostStats = { rttMs: null, fps: null, mbps: null, width: null, height: null, relayed: false, limitedBy: null, bytes: 0, at: Date.now() };
+    if (!this.pc) return out;
+    const report = await this.pc.getStats();
+    let pairId: string | undefined;
+    report.forEach((x) => {
+      if (x.type === 'transport' && x.selectedCandidatePairId) pairId = x.selectedCandidatePairId;
+    });
+    report.forEach((x) => {
+      if (x.type === 'candidate-pair' && (x.id === pairId || (!pairId && x.nominated))) {
+        if (typeof x.currentRoundTripTime === 'number') out.rttMs = Math.round(x.currentRoundTripTime * 1000);
+        out.relayed = report.get(x.localCandidateId)?.candidateType === 'relay' || report.get(x.remoteCandidateId)?.candidateType === 'relay';
+      }
+      if (x.type === 'outbound-rtp' && x.kind === 'video') {
+        if (typeof x.framesPerSecond === 'number') out.fps = Math.round(x.framesPerSecond);
+        out.width = x.frameWidth ?? null;
+        out.height = x.frameHeight ?? null;
+        out.bytes = x.bytesSent ?? 0;
+        out.limitedBy = x.qualityLimitationReason ?? null;
+      }
+    });
+    if (prev && out.at > prev.at) out.mbps = ((out.bytes - prev.bytes) * 8) / (out.at - prev.at) / 1000;
+    return out;
   }
 
   endSession(notifyPeer = true) {
