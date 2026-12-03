@@ -7,6 +7,10 @@ import type { InputEvent, ScreenDesc } from '@remotedesk/protocol';
  */
 const api = {
   appInfo: () => ipcRenderer.invoke('app:info') as Promise<{ hostName: string; version: string }>,
+  onUpdateReady: (fn: (version: string) => void) => {
+    ipcRenderer.on('update:ready', (_e: unknown, version: string) => fn(version));
+  },
+  installUpdate: () => ipcRenderer.send('update:install'),
   getData: () => ipcRenderer.invoke('store:get'),
   updateData: (patch: Record<string, unknown>) => ipcRenderer.invoke('store:update', patch),
   addLog: (entry: Record<string, unknown>) => ipcRenderer.invoke('store:log', entry),

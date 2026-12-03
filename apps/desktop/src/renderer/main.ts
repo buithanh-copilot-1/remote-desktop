@@ -26,6 +26,12 @@ interface LogEntry {
 async function main() {
   const [info, data] = await Promise.all([api.appInfo(), api.getData()]);
 
+  api.onUpdateReady((version) => {
+    $('update-text').textContent = 'Đã tải bản ' + version + '. Cập nhật khi bạn thoát app, hoặc khởi động lại ngay.';
+    $('update-bar').hidden = false;
+  });
+  $('update-install').addEventListener('click', () => api.installUpdate());
+
   // ---------------------------------------------------------------- Signaling
   const signaling = new SignalingClient({
     url: data.serverUrl,

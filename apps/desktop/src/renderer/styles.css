@@ -137,3 +137,6 @@ h1, h2, h3, p { margin: 0; }
 .transfer .bar span { position: absolute; left: 0; top: 0; height: 3px; border-radius: 2px; background: var(--accent); }
 .transfer.error .caption { color: var(--danger); }
 .transfer.done .bar span { background: var(--success); }
+
+.update-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 12px; margin-bottom: 14px; background: #fff; border: 1px solid #e5e5e5; border-left: 3px solid #005fb8; border-radius: 8px; font-size: 13px; }
+.update-bar[hidden] { display: none; }
