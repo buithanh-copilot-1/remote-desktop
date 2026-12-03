@@ -7,6 +7,8 @@ Phần mềm điều khiển máy tính từ xa kiểu UltraViewer, gồm:
 - **Signaling server** (`apps/server`): chạy trên **Vercel**, dùng **Upstash Redis** để các function dùng chung trạng thái.
 - **TURN relay**: dùng **Cloudflare Realtime TURN** (miễn phí 1.000 GB/tháng) cho trường hợp hai máy không kết nối thẳng được.
 
+Kế hoạch chi tiết: [docs/PLAN.md](docs/PLAN.md).
+
 Video và lệnh chuột/phím đi **thẳng giữa hai máy** (WebRTC, mã hóa DTLS-SRTP). Server chỉ dùng lúc ghép nối.
 
 ```
