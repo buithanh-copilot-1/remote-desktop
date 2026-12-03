@@ -20,8 +20,8 @@
 
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; }
-/* Nền trong suốt để thấy Mica; máy không hỗ trợ thì dùng màu xám. */
-body { background: transparent; overflow: hidden; }
+/* Nền xám sáng đặc cho dễ đọc. */
+body { background: var(--mica-fallback); overflow: hidden; }
 body.no-mica { background: var(--mica-fallback); }
 button, input, select { font: inherit; color: inherit; }
 h1, h2, h3, p { margin: 0; }

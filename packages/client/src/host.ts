@@ -74,6 +74,16 @@ interface Pending {
  * Phía máy được điều khiển.
  * Luồng: connect-request -> challenge -> auth -> hỏi người dùng -> accepted -> WebRTC offer.
  */
+/** Giữ 60 FPS, giới hạn băng thông; khi mạng yếu thì hạ độ phân giải chứ không hạ FPS. */
+function tuneVideoSender(sender: RTCRtpSender) {
+  const params = sender.getParameters();
+  if (!params.encodings?.length) params.encodings = [{}];
+  params.encodings[0].maxFramerate = 60;
+  params.encodings[0].maxBitrate = 10_000_000;
+  (params as RTCRtpSendParameters & { degradationPreference?: string }).degradationPreference = 'maintain-framerate';
+  sender.setParameters(params).catch(() => undefined);
+}
+
 export class HostController extends Emitter<Events> {
   password = generatePassword();
   enabled = true;
@@ -240,9 +250,10 @@ export class HostController extends Emitter<Events> {
       const stream = await this.opts.getScreenStream();
       this.stream = stream;
       for (const track of stream.getVideoTracks()) {
-        // Ưu tiên độ nét chữ hơn độ mượt.
-        track.contentHint = 'detail';
-        pc.addTrack(track, stream);
+        // Ưu tiên độ mượt: 'detail' làm FPS tụt khi màn hình chuyển động, con trỏ bị lag và để lại vết.
+        track.contentHint = 'motion';
+        const sender = pc.addTrack(track, stream);
+        tuneVideoSender(sender);
       }
 
       const input = pc.createDataChannel('input', { ordered: true });
@@ -339,7 +350,7 @@ export class HostController extends Emitter<Events> {
         const next = await this.opts.selectScreen(msg.id);
         const track = next.getVideoTracks()[0];
         if (!track) return;
-        track.contentHint = 'detail';
+        track.contentHint = 'motion';
         const sender = this.pc.getSenders().find((s) => s.track?.kind === 'video');
         await sender?.replaceTrack(track);
         this.stream?.getTracks().forEach((t) => t.stop());

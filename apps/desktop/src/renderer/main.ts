@@ -58,14 +58,14 @@ async function main() {
     signaling,
     hostName: info.hostName,
     getScreenStream: () =>
-      navigator.mediaDevices.getDisplayMedia({ video: { frameRate: { ideal: 30, max: 30 } }, audio: false }),
+      navigator.mediaDevices.getDisplayMedia({ video: { frameRate: { ideal: 60, max: 60 } }, audio: false }),
     getScreenInfo: () => api.screenInfo(),
     askUser,
     onInput: (evt) => api.sendInput(evt),
     listScreens: () => api.listScreens(),
     selectScreen: async (id) => {
       if (!(await api.selectScreen(id))) throw new Error('Không tìm thấy màn hình');
-      return navigator.mediaDevices.getDisplayMedia({ video: { frameRate: { ideal: 30, max: 30 } }, audio: false });
+      return navigator.mediaDevices.getDisplayMedia({ video: { frameRate: { ideal: 60, max: 60 } }, audio: false });
     },
     onClipboard: (text) => api.writeClipboard(text),
     fileSink: {

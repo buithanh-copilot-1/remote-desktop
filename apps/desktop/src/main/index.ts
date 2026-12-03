@@ -16,8 +16,6 @@ const sessionWindows = new Set<BrowserWindow>();
 /** Thông tin kết nối chờ cửa sổ phiên lấy qua IPC (không đưa mật khẩu vào URL). */
 const pendingSessions = new Map<number, { deviceId: string; password: string; viewOnly: boolean }>();
 
-const isWin11 = process.platform === 'win32';
-
 function loadPage(win: BrowserWindow, page: 'index' | 'session' | 'banner') {
   const devUrl = process.env.ELECTRON_RENDERER_URL;
   if (devUrl) return win.loadURL(`${devUrl}/${page}.html`);
@@ -30,6 +28,8 @@ function baseWebPreferences() {
     contextIsolation: true,
     nodeIntegration: false,
     sandbox: false,
+    // Host phải chụp và gửi video liên tục kể cả khi cửa sổ bị che hoặc thu nhỏ.
+    backgroundThrottling: false,
   };
 }
 
@@ -42,9 +42,9 @@ function win11WindowOptions(width: number, height: number): Electron.BrowserWind
     minHeight: 520,
     show: false,
     titleBarStyle: 'hidden',
-    titleBarOverlay: { color: '#00000000', symbolColor: '#1a1a1a', height: 32 },
-    backgroundColor: isWin11 ? '#00000000' : '#f3f3f3',
-    ...(isWin11 ? { backgroundMaterial: 'mica' as const } : {}),
+    titleBarOverlay: { color: '#f3f3f3', symbolColor: '#1a1a1a', height: 32 },
+    // Nền đặc: Mica trong suốt làm lộ màn hình phía sau, chữ khó đọc.
+    backgroundColor: '#f3f3f3',
     webPreferences: baseWebPreferences(),
   };
 }
@@ -192,6 +192,8 @@ function registerDisplayMedia() {
 
 app.setAppUserModelId('com.remotedesk.app');
 installCrashLogging();
+app.commandLine.appendSwitch('disable-renderer-backgrounding');
+app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
 
 // Chỉ chạy một bản: mở lần hai thì đưa cửa sổ cũ lên trước.
 if (!app.requestSingleInstanceLock()) {
