@@ -5,3 +5,6 @@ export * from './input-capture';
 export * from './recent';
 export * from './signaling';
 export * from './viewer';
+export * from './crc32';
+export * from './files';
+export * from './ui';

@@ -66,6 +66,10 @@
         <svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.1" aria-hidden="true"><rect x="1" y="4" width="14" height="8" rx="1.5"/><path d="M4 6.5h.01M6.5 6.5h.01M9 6.5h.01M11.5 6.5h.01M5 9.5h6"/></svg>
       </button>
       <button class="icon-btn" id="btn-help" aria-label="Hướng dẫn cử chỉ">?</button>
+      <button class="icon-btn" id="btn-more" aria-label="Chat, file, clipboard, màn hình" aria-expanded="false">
+        <svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.1" aria-hidden="true"><path d="M2.5 3.5h11v7h-6l-3 2.5v-2.5h-2z"/></svg>
+        <span class="badge hidden" id="chat-badge"></span>
+      </button>
       <button class="btn danger" id="btn-disconnect">Ngắt</button>
     </div>
 
@@ -119,6 +123,39 @@
       </div>
       <p class="caption" id="mod-hint"></p>
       <textarea id="kb-input" class="kb-input" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="Gõ chữ gửi sang máy tính"></textarea>
+    </div>
+
+    <!-- Bảng thêm: chat, clipboard, file, màn hình -->
+    <div class="sheet hidden" id="sheet" role="dialog" aria-label="Công cụ">
+      <div class="row"><strong>Công cụ</strong><button class="icon-btn small" id="sheet-close" aria-label="Đóng">×</button></div>
+
+      <div id="screens-block" class="hidden">
+        <p class="caption">Màn hình</p>
+        <div class="chips" id="screens"></div>
+      </div>
+
+      <div id="clipboard-block" class="hidden">
+        <p class="caption">Clipboard</p>
+        <div class="row" style="gap: 6px">
+          <button class="btn" id="clip-send" style="flex: 1">Dán sang máy tính</button>
+          <button class="btn" id="clip-copy" style="flex: 1" disabled>Chép từ máy tính</button>
+        </div>
+        <p class="caption" id="clip-preview"></p>
+      </div>
+
+      <div id="files-block" class="hidden">
+        <p class="caption">File</p>
+        <button class="btn" id="file-pick" style="width: 100%">Gửi file sang máy tính</button>
+        <input type="file" id="file-input" multiple hidden />
+        <div class="transfers" id="transfers"></div>
+      </div>
+
+      <p class="caption">Chat <span id="paused-note"></span></p>
+      <div class="chat-log" id="chat-log" aria-live="polite"></div>
+      <form class="row" id="chat-form" autocomplete="off" style="gap: 6px">
+        <input class="input" id="chat-input" placeholder="Nhắn cho máy tính…" style="flex: 1; min-width: 0" aria-label="Tin nhắn" />
+        <button class="btn primary" type="submit">Gửi</button>
+      </form>
     </div>
 
     <div class="overlay" id="overlay">

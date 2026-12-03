@@ -116,7 +116,49 @@ export type InputEvent =
   /** Tổ hợp phím, ví dụ ["ControlLeft", "KeyC"]. Host nhấn lần lượt rồi nhả ngược lại. */
   | { t: 'combo'; codes: string[] };
 
-/** Host -> Viewer qua DataChannel "control": thông tin màn hình đang chia sẻ. */
+/** Một màn hình của máy Host. */
+export interface ScreenDesc {
+  id: string;
+  label: string;
+  width: number;
+  height: number;
+  primary: boolean;
+}
+
+/**
+ * Tin nhắn qua DataChannel "control" (hai chiều, có thứ tự).
+ * Mũi tên ghi rõ chiều gửi; bên nhận bỏ qua tin không đúng chiều.
+ */
 export type ControlMessage =
+  /** Host -> Viewer: kích thước màn hình đang chia sẻ (pixel vật lý). */
   | { t: 'screen'; width: number; height: number; scale: number }
-  | { t: 'paused'; paused: boolean };
+  /** Host -> Viewer: danh sách màn hình và màn hình đang chia sẻ. */
+  | { t: 'screens'; screens: ScreenDesc[]; currentId: string }
+  /** Viewer -> Host: xin đổi sang màn hình khác. */
+  | { t: 'select-screen'; id: string }
+  /** Host -> Viewer: Host bấm Tạm dừng / Tiếp tục. */
+  | { t: 'paused'; paused: boolean }
+  /** Hai chiều: nội dung clipboard dạng chữ (chỉ khi quyền clipboard được cấp). */
+  | { t: 'clipboard'; text: string }
+  /** Hai chiều: tin nhắn chat. */
+  | { t: 'chat'; text: string; at: number }
+  /** Host -> Viewer: kết quả nhận file. */
+  | { t: 'file-result'; id: string; ok: boolean; savedAs?: string; message?: string };
+
+/**
+ * Truyền file (Viewer -> Host): mỗi file một DataChannel tên "file:<id>".
+ *  1. Tin văn bản FileMeta.
+ *  2. Các khối nhị phân (ArrayBuffer), mỗi khối tối đa FILE_CHUNK_BYTES.
+ *  3. Tin văn bản FileEnd kèm CRC32 của toàn bộ nội dung để bên nhận kiểm tra.
+ * Host trả kết quả qua kênh control: { t: 'file-result' }.
+ */
+export interface FileMeta {
+  t: 'meta';
+  name: string;
+  size: number;
+  mime: string;
+}
+export interface FileEnd {
+  t: 'end';
+  crc32: number;
+}

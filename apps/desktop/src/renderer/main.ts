@@ -1,7 +1,9 @@
 import {
   HostController,
   SignalingClient,
+  appendChat,
   formatId,
+  renderTransfer,
   loadRecent,
   relativeTime,
   type IncomingRequest,
@@ -54,7 +56,36 @@ async function main() {
     getScreenInfo: () => api.screenInfo(),
     askUser,
     onInput: (evt) => api.sendInput(evt),
+    listScreens: () => api.listScreens(),
+    selectScreen: async (id) => {
+      if (!(await api.selectScreen(id))) throw new Error('Không tìm thấy màn hình');
+      return navigator.mediaDevices.getDisplayMedia({ video: { frameRate: { ideal: 30, max: 30 } }, audio: false });
+    },
+    onClipboard: (text) => api.writeClipboard(text),
+    fileSink: {
+      begin: (id, name, size) => api.fileBegin(id, name, size),
+      write: (id, data) => api.fileWrite(id, data),
+      end: (id) => api.fileEnd(id),
+      abort: (id) => api.fileAbort(id),
+    },
   });
+
+  // Clipboard máy này đổi -> gửi sang người điều khiển (chỉ khi được phép).
+  api.onClipboardChanged((text) => host.sendClipboard(text));
+  host.on('chat', (msg) => {
+    appendChat($('chat-log'), msg);
+    if (msg.from === 'peer') api.focusMain();
+  });
+  host.on('transfer', (info) => renderTransfer($('transfers'), info, (path) => api.showFile(path)));
+  host.on('paused', (p) => ($('session-pause').textContent = p ? 'Tiếp tục' : 'Tạm dừng'));
+  $('chat-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const input = $('chat-input') as HTMLInputElement;
+    host.sendChat(input.value);
+    input.value = '';
+  });
+  $('session-pause').addEventListener('click', () => host.setPaused(!host.paused));
+  $('session-end').addEventListener('click', () => host.endSession());
 
   host.setEnabled(data.allowIncoming);
   ($('allow-incoming') as HTMLInputElement).checked = data.allowIncoming;
@@ -64,12 +95,20 @@ async function main() {
 
   let current: { peerName: string; startedAt: number } | null = null;
   host.on('session', (s) => {
+    $('session-card').classList.toggle('hidden', !s);
     if (s) {
       current = { peerName: s.name, startedAt: s.startedAt };
       api.showBanner(current);
+      $('session-title').textContent = `${s.name} đang điều khiển máy này`;
+      $('chat-log').innerHTML = '';
+      $('transfers').innerHTML = '';
+      $('session-pause').textContent = 'Tạm dừng';
+      if (s.permissions.clipboard) api.watchClipboard(true);
     } else {
       api.hideBanner();
       api.releaseAllInput();
+      api.watchClipboard(false);
+      api.resetScreen();
       if (current) {
         const entry: LogEntry = { direction: 'in', peerName: current.peerName, startedAt: current.startedAt, endedAt: Date.now() };
         api.addLog(entry as unknown as Record<string, unknown>);
@@ -218,7 +257,12 @@ function askUser(req: IncomingRequest): Promise<Permissions | null> {
       resolve(result);
     }
 
-    $('incoming-accept').onclick = () => done({ input: permInput.checked, clipboard: false, files: false });
+    const permClipboard = $('perm-clipboard') as HTMLInputElement;
+    const permFiles = $('perm-files') as HTMLInputElement;
+    permClipboard.checked = true;
+    permFiles.checked = false;
+    $('incoming-accept').onclick = () =>
+      done({ input: permInput.checked, clipboard: permClipboard.checked, files: permFiles.checked });
     $('incoming-decline').onclick = () => done(null);
     $('incoming-decline').focus();
   });

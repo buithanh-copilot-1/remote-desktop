@@ -37,6 +37,23 @@
           <span class="caption" id="server-status"><span class="status-dot wait"></span> Đang kết nối máy chủ…</span>
         </div>
 
+        <!-- Phiên đang diễn ra: chỉ hiện khi có người điều khiển máy này -->
+        <section class="card hidden" id="session-card" style="margin-bottom: 12px; border-color: #b3d1ef">
+          <div class="row">
+            <h2 id="session-title">Đang được điều khiển</h2>
+            <div style="display: flex; gap: 8px">
+              <button class="btn" id="session-pause">Tạm dừng</button>
+              <button class="btn danger" id="session-end">Ngắt kết nối</button>
+            </div>
+          </div>
+          <div class="chat-log" id="chat-log" aria-live="polite"></div>
+          <form class="row" id="chat-form" autocomplete="off">
+            <input class="input" id="chat-input" placeholder="Nhắn cho người đang điều khiển…" style="flex: 1" aria-label="Tin nhắn" />
+            <button class="btn" type="submit">Gửi</button>
+          </form>
+          <div id="transfers" class="transfers"></div>
+        </section>
+
         <div class="grid-2">
           <section class="card" style="min-height: 252px">
             <h2>Máy này</h2>
@@ -123,8 +140,8 @@
         <fieldset>
           <legend>Cho phép</legend>
           <label><input type="checkbox" id="perm-input" checked />Chuột và bàn phím</label>
-          <label><input type="checkbox" id="perm-clipboard" checked disabled />Clipboard (sắp có)</label>
-          <label><input type="checkbox" id="perm-files" disabled />Truyền file (sắp có)</label>
+          <label><input type="checkbox" id="perm-clipboard" checked />Đồng bộ clipboard (chữ)</label>
+          <label><input type="checkbox" id="perm-files" />Nhận file (lưu vào Downloads\RemoteDesk)</label>
         </fieldset>
       </div>
       <div class="footer">

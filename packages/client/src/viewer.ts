@@ -5,9 +5,12 @@ import type {
   PeerMessage,
   Permissions,
   RejectReason,
+  ScreenDesc,
 } from '@remotedesk/protocol';
 import { hmacHex } from './auth';
 import { Emitter } from './emitter';
+import { MAX_FILE_BYTES, newTransferId, sendFileOverChannel, type TransferInfo } from './files';
+import type { ChatMessage } from './host';
 import type { SignalingClient } from './signaling';
 
 export type ViewerStatus =
@@ -30,6 +33,12 @@ type Events = {
   status: [ViewerStatus];
   stream: [MediaStream];
   control: [ControlMessage];
+  screens: [ScreenDesc[], string];
+  chat: [ChatMessage];
+  /** Clipboard của máy kia vừa thay đổi. */
+  clipboard: [string];
+  paused: [boolean];
+  transfer: [TransferInfo];
 };
 
 const REJECT_TEXT: Record<RejectReason, string> = {
@@ -50,6 +59,8 @@ export class ViewerController extends Emitter<Events> {
   private password = '';
   private pc: RTCPeerConnection | null = null;
   private input: RTCDataChannel | null = null;
+  private control: RTCDataChannel | null = null;
+  private fileWaiters = new Map<string, (r: { ok: boolean; savedAs?: string; message?: string }) => void>();
   private timer: ReturnType<typeof setTimeout> | null = null;
   private offs: Array<() => void> = [];
 
@@ -98,6 +109,89 @@ export class ViewerController extends Emitter<Events> {
 
   sendInput(evt: InputEvent) {
     if (this.input?.readyState === 'open') this.input.send(JSON.stringify(evt));
+  }
+
+  /** Xin Host chuyển sang chia sẻ màn hình khác. */
+  selectScreen(id: string) {
+    this.sendControl({ t: 'select-screen', id });
+  }
+
+  sendChat(text: string) {
+    const msg = text.trim().slice(0, 2000);
+    if (!msg || !this.sendControl({ t: 'chat', text: msg, at: Date.now() })) return;
+    this.emit('chat', { from: 'me', text: msg, at: Date.now() });
+  }
+
+  /** Gửi clipboard của máy này sang máy kia (cần quyền clipboard). */
+  sendClipboard(text: string) {
+    if (this.status.s !== 'connected' || !this.status.permissions.clipboard || !text) return false;
+    return this.sendControl({ t: 'clipboard', text: text.slice(0, 100_000) });
+  }
+
+  get canSendFiles() {
+    return this.status.s === 'connected' && this.status.permissions.files;
+  }
+
+  get canUseClipboard() {
+    return this.status.s === 'connected' && this.status.permissions.clipboard;
+  }
+
+  /** Gửi file sang máy kia. Theo dõi tiến độ qua sự kiện 'transfer'. */
+  async sendFile(file: File) {
+    const id = newTransferId();
+    let info: TransferInfo = { id, name: file.name, size: file.size, done: 0, direction: 'out', state: 'active' };
+    const update = (patch: Partial<TransferInfo>) => {
+      info = { ...info, ...patch };
+      this.emit('transfer', info);
+    };
+    update({});
+    if (!this.pc || !this.canSendFiles) return update({ state: 'error', message: 'Máy kia không cho phép nhận file.' });
+    if (file.size > MAX_FILE_BYTES) return update({ state: 'error', message: 'File lớn hơn 4 GB.' });
+
+    const result = new Promise<{ ok: boolean; savedAs?: string; message?: string }>((resolve) =>
+      this.fileWaiters.set(id, resolve),
+    );
+    try {
+      const ch = await sendFileOverChannel(this.pc, id, file, (sent) => update({ done: sent }));
+      const r = await result;
+      ch.close();
+      update(r.ok ? { state: 'done', done: file.size, savedAs: r.savedAs } : { state: 'error', message: r.message });
+    } catch (err) {
+      this.fileWaiters.delete(id);
+      update({ state: 'error', message: err instanceof Error ? err.message : String(err) });
+    }
+  }
+
+  private sendControl(msg: ControlMessage) {
+    if (this.control?.readyState !== 'open') return false;
+    this.control.send(JSON.stringify(msg));
+    return true;
+  }
+
+  private onControl(msg: ControlMessage) {
+    this.emit('control', msg);
+    switch (msg.t) {
+      case 'screens':
+        if (Array.isArray(msg.screens)) this.emit('screens', msg.screens, msg.currentId);
+        return;
+      case 'chat':
+        if (typeof msg.text === 'string') this.emit('chat', { from: 'peer', text: msg.text.slice(0, 2000), at: Date.now() });
+        return;
+      case 'clipboard':
+        if (typeof msg.text === 'string') this.emit('clipboard', msg.text);
+        return;
+      case 'paused':
+        this.emit('paused', Boolean(msg.paused));
+        return;
+      case 'file-result': {
+        const waiter = this.fileWaiters.get(msg.id);
+        this.fileWaiters.delete(msg.id);
+        waiter?.({ ok: msg.ok, savedAs: msg.savedAs, message: msg.message });
+        return;
+      }
+      default:
+        return;
+    }
   }
 
   get canControl() {
@@ -180,9 +274,10 @@ export class ViewerController extends Emitter<Events> {
       const ch = ev.channel;
       if (ch.label === 'input') this.input = ch;
       if (ch.label === 'control') {
+        this.control = ch;
         ch.onmessage = (m) => {
           try {
-            this.emit('control', JSON.parse(m.data) as ControlMessage);
+            this.onControl(JSON.parse(m.data) as ControlMessage);
           } catch {
             /* bỏ qua */
           }
@@ -219,6 +314,9 @@ export class ViewerController extends Emitter<Events> {
     this.timer = null;
     this.offs.splice(0).forEach((off) => off());
     this.input = null;
+    this.control = null;
+    this.fileWaiters.forEach((resolve) => resolve({ ok: false, message: 'Phiên đã kết thúc.' }));
+    this.fileWaiters.clear();
     this.pc?.close();
     this.pc = null;
     this.host = null;

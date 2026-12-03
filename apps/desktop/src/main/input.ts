@@ -8,6 +8,7 @@
 import { Button, Key, Point, keyboard, mouse } from '@nut-tree-fork/nut-js';
 import { screen } from 'electron';
 import type { InputEvent } from '@remotedesk/protocol';
+import { currentDisplay } from './displays';
 
 mouse.config.mouseSpeed = 100_000;
 mouse.config.autoDelayMs = 0;
@@ -42,17 +43,26 @@ function toKey(code: string): Key | undefined {
 
 const BUTTONS = [Button.LEFT, Button.MIDDLE, Button.RIGHT] as const;
 
+/**
+ * Đổi tọa độ 0..1 trên màn hình đang chia sẻ sang pixel vật lý của Windows.
+ * Dùng screen.dipToScreenPoint để đúng cả khi các màn hình có mức scale khác nhau (100%, 125%, 150%).
+ */
 function toPhysical(x: number, y: number) {
-  const d = screen.getPrimaryDisplay();
-  const s = d.scaleFactor;
-  return new Point(Math.round((d.bounds.x + x * d.bounds.width) * s), Math.round((d.bounds.y + y * d.bounds.height) * s));
+  const b = currentDisplay().bounds;
+  const dip = { x: Math.round(b.x + x * (b.width - 1)), y: Math.round(b.y + y * (b.height - 1)) };
+  if (process.platform === 'win32') {
+    const p = screen.dipToScreenPoint(dip);
+    return new Point(p.x, p.y);
+  }
+  const s = currentDisplay().scaleFactor;
+  return new Point(Math.round(dip.x * s), Math.round(dip.y * s));
 }
 
 export function getScreenInfo() {
-  const d = screen.getPrimaryDisplay();
+  const d = currentDisplay();
   return {
-    width: Math.round(d.bounds.width * d.scaleFactor),
-    height: Math.round(d.bounds.height * d.scaleFactor),
+    width: Math.round(d.size.width * d.scaleFactor),
+    height: Math.round(d.size.height * d.scaleFactor),
     scale: d.scaleFactor,
   };
 }

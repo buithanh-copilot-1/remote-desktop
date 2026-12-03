@@ -1,4 +1,13 @@
-import { SignalingClient, ViewerController, attachDesktopInput, formatId, rememberDevice, type ViewerStatus } from '@remotedesk/client';
+import {
+  SignalingClient,
+  ViewerController,
+  appendChat,
+  attachDesktopInput,
+  formatId,
+  rememberDevice,
+  renderTransfer,
+  type ViewerStatus,
+} from '@remotedesk/client';
 
 const api = window.remotedesk;
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -45,11 +54,15 @@ async function main() {
           localViewOnly = true;
           setViewOnlyButton(true);
         }
+        $('btn-file').classList.toggle('hidden', !s.permissions.files);
+        $('btn-clipboard').classList.toggle('hidden', !s.permissions.clipboard);
+        if (s.permissions.clipboard) api.watchClipboard(true);
         video.focus();
         return;
       case 'error':
         return showOverlay('Không kết nối được', s.message);
       case 'ended':
+        api.watchClipboard(false);
         logEnd();
         return showOverlay('Phiên đã kết thúc', s.byHost ? 'Máy kia đã ngắt kết nối.' : 'Bạn đã ngắt kết nối.');
       default:
@@ -67,6 +80,80 @@ async function main() {
   signaling.start();
 
   const detach = attachDesktopInput(video, (evt) => viewer.sendInput(evt), () => viewer.canControl && !localViewOnly);
+
+  // ------------------------------------------------------------ Màn hình, chat, clipboard, file
+  viewer.on('screens', (screens, currentId) => {
+    const sel = $<HTMLSelectElement>('screen-select');
+    sel.innerHTML = '';
+    for (const sc of screens) {
+      const opt = document.createElement('option');
+      opt.value = sc.id;
+      opt.textContent = `${sc.label} – ${sc.width}×${sc.height}`;
+      opt.selected = sc.id === currentId;
+      sel.appendChild(opt);
+    }
+    $('screen-wrap').classList.toggle('hidden', screens.length < 2);
+  });
+  $<HTMLSelectElement>('screen-select').addEventListener('change', (e) => {
+    viewer.selectScreen((e.target as HTMLSelectElement).value);
+    video.focus();
+  });
+
+  let unread = 0;
+  const sideOpen = () => !$('side').classList.contains('hidden');
+  const toggleSide = (open = !sideOpen()) => {
+    $('side').classList.toggle('hidden', !open);
+    $('btn-chat').setAttribute('aria-pressed', String(open));
+    if (open) {
+      unread = 0;
+      $('chat-badge').textContent = '';
+    }
+  };
+  $('btn-chat').addEventListener('click', () => toggleSide());
+  viewer.on('chat', (msg) => {
+    appendChat($('chat-log'), msg);
+    if (msg.from === 'peer' && !sideOpen()) $('chat-badge').textContent = `(${++unread})`;
+  });
+  $('chat-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const input = $<HTMLInputElement>('chat-input');
+    viewer.sendChat(input.value);
+    input.value = '';
+  });
+  viewer.on('paused', (p) => ($('paused-note').textContent = p ? 'Máy kia đã tạm dừng điều khiển' : ''));
+
+  // Clipboard tự đồng bộ hai chiều khi máy kia cho phép.
+  api.onClipboardChanged((text) => viewer.sendClipboard(text));
+  viewer.on('clipboard', (text) => api.writeClipboard(text));
+  $('btn-clipboard').addEventListener('click', async () => {
+    const text = await navigator.clipboard.readText().catch(() => '');
+    if (text) viewer.sendClipboard(text);
+  });
+
+  const sendFiles = (files: FileList | File[]) => {
+    if (!viewer.canSendFiles) return;
+    toggleSide(true);
+    for (const f of Array.from(files)) viewer.sendFile(f);
+  };
+  viewer.on('transfer', (info) => renderTransfer($('transfers'), info));
+  $('btn-file').addEventListener('click', () => $<HTMLInputElement>('file-input').click());
+  $<HTMLInputElement>('file-input').addEventListener('change', (e) => {
+    const input = e.target as HTMLInputElement;
+    if (input.files) sendFiles(input.files);
+    input.value = '';
+  });
+  const stage = document.querySelector<HTMLElement>('.stage')!;
+  stage.addEventListener('dragover', (e) => {
+    if (!viewer.canSendFiles) return;
+    e.preventDefault();
+    $('drop').classList.remove('hidden');
+  });
+  stage.addEventListener('dragleave', () => $('drop').classList.add('hidden'));
+  stage.addEventListener('drop', (e) => {
+    e.preventDefault();
+    $('drop').classList.add('hidden');
+    if (e.dataTransfer?.files.length) sendFiles(e.dataTransfer.files);
+  });
 
   // ------------------------------------------------------------ Thanh lệnh
   $('btn-viewonly').addEventListener('click', () => {

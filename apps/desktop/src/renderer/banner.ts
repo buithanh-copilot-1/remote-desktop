@@ -23,5 +23,6 @@ $('pause').addEventListener('click', () => {
 });
 
 $('disconnect').addEventListener('click', () => api.bannerAction('disconnect'));
+$('chat').addEventListener('click', () => api.bannerAction('chat'));
 
 export {};

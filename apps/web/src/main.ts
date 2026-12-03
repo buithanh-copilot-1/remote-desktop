@@ -1,7 +1,9 @@
 import {
   SignalingClient,
   ViewerController,
+  appendChat,
   attachDesktopInput,
+  renderTransfer,
   formatId,
   loadRecent,
   relativeTime,
@@ -107,6 +109,12 @@ function enterSession() {
 
 function leaveSession() {
   video.srcObject = null;
+  closeSheet();
+  $('chat-log').innerHTML = '';
+  $('transfers').innerHTML = '';
+  $('screens-block').classList.add('hidden');
+  hostClipboard = '';
+  updateClipPreview();
   touch.reset();
   hideKeys();
   wakeLock?.release().catch(() => undefined);
@@ -134,6 +142,8 @@ viewer.on('status', (s: ViewerStatus) => {
       hideOverlay();
       rememberDevice(currentId, s.hostName);
       $('mouse-buttons').classList.toggle('hidden', !s.permissions.input || mode !== 'pad');
+      $('clipboard-block').classList.toggle('hidden', !s.permissions.clipboard);
+      $('files-block').classList.toggle('hidden', !s.permissions.files);
       return;
     case 'error':
       return showOverlay('Không kết nối được', s.message);
@@ -301,3 +311,89 @@ setInterval(async () => {
   $('st-dot').className = `dot ${st.relayed ? 'wait' : 'on'}`;
   $('st-text').textContent = [st.rttMs !== null ? `${st.rttMs} ms` : '', st.relayed ? 'relay' : 'P2P'].filter(Boolean).join(' · ');
 }, 1500);
+
+// ------------------------------------------------------------------ Bảng công cụ: chat, clipboard, file, màn hình
+let unread = 0;
+let hostClipboard = '';
+const sheetOpen = () => !$('sheet').classList.contains('hidden');
+
+function openSheet() {
+  $('sheet').classList.remove('hidden');
+  $('btn-more').setAttribute('aria-expanded', 'true');
+  $('gesture-card').classList.add('hidden');
+  unread = 0;
+  $('chat-badge').classList.add('hidden');
+}
+function closeSheet() {
+  $('sheet').classList.add('hidden');
+  $('btn-more').setAttribute('aria-expanded', 'false');
+}
+$('btn-more').addEventListener('click', () => (sheetOpen() ? closeSheet() : openSheet()));
+$('sheet-close').addEventListener('click', closeSheet);
+
+viewer.on('chat', (msg) => {
+  appendChat($('chat-log'), msg);
+  if (msg.from === 'peer' && !sheetOpen()) {
+    unread += 1;
+    $('chat-badge').textContent = String(unread);
+    $('chat-badge').classList.remove('hidden');
+    navigator.vibrate?.(30);
+  }
+});
+$('chat-form').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const input = $<HTMLInputElement>('chat-input');
+  viewer.sendChat(input.value);
+  input.value = '';
+});
+viewer.on('paused', (p) => ($('paused-note').textContent = p ? '· máy tính đã tạm dừng điều khiển' : ''));
+
+viewer.on('screens', (screens, currentIdOfScreen) => {
+  const box = $('screens');
+  box.innerHTML = '';
+  for (const sc of screens) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = sc.label;
+    b.setAttribute('aria-pressed', String(sc.id === currentIdOfScreen));
+    b.addEventListener('click', () => viewer.selectScreen(sc.id));
+    box.appendChild(b);
+  }
+  $('screens-block').classList.toggle('hidden', screens.length < 2);
+});
+
+// Trình duyệt điện thoại chỉ cho đọc/ghi clipboard khi người dùng bấm nút, nên dùng hai nút thay vì tự đồng bộ.
+function updateClipPreview() {
+  ($('clip-copy') as HTMLButtonElement).disabled = !hostClipboard;
+  $('clip-preview').textContent = hostClipboard
+    ? `Máy tính vừa copy: "${hostClipboard.slice(0, 80)}${hostClipboard.length > 80 ? '…' : ''}"`
+    : '';
+}
+viewer.on('clipboard', (text) => {
+  hostClipboard = text;
+  updateClipPreview();
+});
+$('clip-send').addEventListener('click', async () => {
+  try {
+    const text = await navigator.clipboard.readText();
+    if (text && viewer.sendClipboard(text)) $('clip-preview').textContent = 'Đã dán sang máy tính, bấm Ctrl+V bên đó.';
+  } catch {
+    $('clip-preview').textContent = 'Trình duyệt không cho đọc clipboard. Hãy cho phép quyền clipboard.';
+  }
+});
+$('clip-copy').addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText(hostClipboard);
+    $('clip-preview').textContent = 'Đã chép vào clipboard điện thoại.';
+  } catch {
+    $('clip-preview').textContent = 'Trình duyệt không cho ghi clipboard.';
+  }
+});
+
+viewer.on('transfer', (info) => renderTransfer($('transfers'), info));
+$('file-pick').addEventListener('click', () => $<HTMLInputElement>('file-input').click());
+$<HTMLInputElement>('file-input').addEventListener('change', (e) => {
+  const input = e.target as HTMLInputElement;
+  for (const f of Array.from(input.files ?? [])) viewer.sendFile(f);
+  input.value = '';
+});

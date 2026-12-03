@@ -1,7 +1,14 @@
-import type { Address, ControlMessage, InputEvent, PeerMessage, Permissions } from '@remotedesk/protocol';
+import type { Address, ControlMessage, InputEvent, PeerMessage, Permissions, ScreenDesc } from '@remotedesk/protocol';
 import { generatePassword, hmacHex, randomNonce, safeEqual } from './auth';
 import { Emitter } from './emitter';
+import { receiveFileFromChannel, type FileSink, type TransferInfo } from './files';
 import type { SignalingClient } from './signaling';
+
+export interface ChatMessage {
+  from: 'me' | 'peer';
+  text: string;
+  at: number;
+}
 
 export interface IncomingRequest {
   from: Address;
@@ -25,6 +32,14 @@ export interface HostOptions {
   askUser: (req: IncomingRequest) => Promise<Permissions | null>;
   /** Thực thi lệnh chuột/phím trên máy (Electron main process). */
   onInput: (evt: InputEvent) => void;
+  /** Danh sách màn hình và màn hình đang chia sẻ. Không có thì chỉ chia sẻ màn hình chính. */
+  listScreens?: () => Promise<{ screens: ScreenDesc[]; currentId: string }>;
+  /** Đổi màn hình chia sẻ, trả về luồng video mới. */
+  selectScreen?: (id: string) => Promise<MediaStream>;
+  /** Viewer gửi clipboard sang: ghi vào clipboard của máy này. */
+  onClipboard?: (text: string) => void;
+  /** Nơi ghi file nhận được. Không có thì từ chối mọi file. */
+  fileSink?: FileSink;
 }
 
 export interface ActiveSession {
@@ -39,6 +54,8 @@ type Events = {
   enabled: [boolean];
   session: [ActiveSession | null];
   paused: [boolean];
+  chat: [ChatMessage];
+  transfer: [TransferInfo];
 };
 
 const MAX_FAILURES = 5;
@@ -86,6 +103,21 @@ export class HostController extends Emitter<Events> {
   regeneratePassword() {
     this.password = generatePassword();
     this.emit('password', this.password);
+  }
+
+  /** Gửi tin nhắn chat cho người đang điều khiển. */
+  sendChat(text: string) {
+    const msg = text.trim().slice(0, 2000);
+    if (!msg || !this.session) return;
+    const at = Date.now();
+    this.sendControl({ t: 'chat', text: msg, at });
+    this.emit('chat', { from: 'me', text: msg, at });
+  }
+
+  /** Clipboard của máy này thay đổi: gửi sang Viewer nếu được phép. */
+  sendClipboard(text: string) {
+    if (!this.session?.permissions.clipboard || !text) return;
+    this.sendControl({ t: 'clipboard', text: text.slice(0, 100_000) });
   }
 
   /** Tạm dừng nhận chuột/phím (video vẫn chạy). */
@@ -225,9 +257,37 @@ export class HostController extends Emitter<Events> {
 
       const control = pc.createDataChannel('control', { ordered: true });
       this.control = control;
-      control.onopen = async () => {
-        const info = await this.opts.getScreenInfo();
-        this.sendControl({ t: 'screen', ...info });
+      control.onopen = () => {
+        this.announceScreens().catch(() => undefined);
+      };
+      control.onmessage = (ev) => {
+        try {
+          this.onControl(JSON.parse(ev.data) as ControlMessage).catch((err) =>
+            console.error('[remotedesk] control:', err),
+          );
+        } catch {
+          /* bỏ qua tin sai định dạng */
+        }
+      };
+
+      // Viewer mở kênh "file:<id>" để gửi file.
+      pc.ondatachannel = (ev) => {
+        const ch = ev.channel;
+        if (!ch.label.startsWith('file:') || !/^file:[a-f0-9]{16}$/.test(ch.label)) return ch.close();
+        const id = ch.label.slice(5);
+        if (!this.session?.permissions.files || !this.opts.fileSink) {
+          this.sendControl({ t: 'file-result', id, ok: false, message: 'Máy kia không cho phép nhận file.' });
+          return ch.close();
+        }
+        receiveFileFromChannel(
+          ch,
+          this.opts.fileSink,
+          (info) => this.emit('transfer', info),
+          (result) => {
+            this.sendControl({ t: 'file-result', ...result });
+            setTimeout(() => ch.close(), 1000);
+          },
+        );
       };
 
       pc.onicecandidate = (ev) => {
@@ -251,6 +311,44 @@ export class HostController extends Emitter<Events> {
     } catch (err) {
       console.error('[remotedesk] không bắt đầu được phiên:', err);
       this.endSession();
+    }
+  }
+
+  private async announceScreens() {
+    const info = await this.opts.getScreenInfo();
+    this.sendControl({ t: 'screen', ...info });
+    if (this.opts.listScreens) this.sendControl({ t: 'screens', ...(await this.opts.listScreens()) });
+  }
+
+  private async onControl(msg: ControlMessage) {
+    if (!this.session) return;
+    switch (msg.t) {
+      case 'chat':
+        if (typeof msg.text === 'string' && msg.text.trim()) {
+          this.emit('chat', { from: 'peer', text: msg.text.slice(0, 2000), at: Date.now() });
+        }
+        return;
+      case 'clipboard':
+        if (this.session.permissions.clipboard && typeof msg.text === 'string') {
+          this.opts.onClipboard?.(msg.text.slice(0, 100_000));
+        }
+        return;
+      case 'select-screen': {
+        // Xem cũng là quyền tối thiểu nên ai đã được chấp nhận đều đổi được màn hình xem.
+        if (!this.opts.selectScreen || !this.pc || typeof msg.id !== 'string') return;
+        const next = await this.opts.selectScreen(msg.id);
+        const track = next.getVideoTracks()[0];
+        if (!track) return;
+        track.contentHint = 'detail';
+        const sender = this.pc.getSenders().find((s) => s.track?.kind === 'video');
+        await sender?.replaceTrack(track);
+        this.stream?.getTracks().forEach((t) => t.stop());
+        this.stream = next;
+        await this.announceScreens();
+        return;
+      }
+      default:
+        return; // Các tin còn lại chỉ đi chiều Host -> Viewer.
     }
   }
 

@@ -2,6 +2,9 @@ import { BrowserWindow, Menu, app, desktopCapturer, ipcMain, screen, session, sh
 import { hostname } from 'node:os';
 import { join } from 'node:path';
 import type { InputEvent } from '@remotedesk/protocol';
+import { watchClipboard, writeClipboard } from './clipboard';
+import { currentDisplay, listDisplays, resetDisplay, selectDisplay } from './displays';
+import { abortAll, abortFile, beginFile, endFile, showInFolder, writeFile } from './files';
 import { getScreenInfo, handleInput, releaseAllInput } from './input';
 import { store, type AppData, type SessionLogEntry } from './store';
 
@@ -123,6 +126,25 @@ function registerIpc() {
   ipcMain.handle('store:log', (_e, entry: SessionLogEntry) => store.addLog(entry));
 
   ipcMain.handle('screen:info', () => getScreenInfo());
+  ipcMain.handle('screen:list', () => listDisplays());
+  ipcMain.handle('screen:select', (e, id: string) => (e.sender === mainWindow?.webContents ? selectDisplay(String(id)) : false));
+  ipcMain.on('screen:reset', () => resetDisplay());
+
+  // Clipboard: cả cửa sổ chính (Host) lẫn cửa sổ phiên (Viewer) đều dùng.
+  ipcMain.on('clipboard:watch', (e, on: boolean) => watchClipboard(e.sender, Boolean(on)));
+  ipcMain.on('clipboard:write', (_e, text: string) => {
+    if (typeof text === 'string') writeClipboard(text.slice(0, 100_000));
+  });
+
+  // Nhận file: chỉ cửa sổ chính (phía Host) được ghi file xuống đĩa.
+  const fromMain = (e: Electron.IpcMainInvokeEvent) => e.sender === mainWindow?.webContents;
+  ipcMain.handle('file:begin', (e, id: string, name: string, size: number) =>
+    fromMain(e) ? beginFile(String(id), String(name), Number(size)) : { ok: false, message: 'Không được phép' },
+  );
+  ipcMain.handle('file:write', (e, id: string, data: Uint8Array) => (fromMain(e) ? writeFile(String(id), data) : undefined));
+  ipcMain.handle('file:end', (e, id: string) => (fromMain(e) ? endFile(String(id)) : undefined));
+  ipcMain.handle('file:abort', (e, id: string) => (fromMain(e) ? abortFile(String(id)) : undefined));
+  ipcMain.on('file:show', (_e, path: string) => showInFolder(String(path)));
 
   // Chỉ cửa sổ chính (phía Host) được phép điều khiển chuột/phím của máy.
   ipcMain.on('input', (e, evt: InputEvent) => {
@@ -153,12 +175,12 @@ function registerIpc() {
   });
 }
 
-/** getDisplayMedia() trong renderer sẽ tự chọn màn hình chính, không hiện hộp chọn. */
+/** getDisplayMedia() trong renderer tự chọn màn hình đang chia sẻ (mặc định màn hình chính), không hiện hộp chọn. */
 function registerDisplayMedia() {
   session.defaultSession.setDisplayMediaRequestHandler(async (_request, callback) => {
-    const primaryId = String(screen.getPrimaryDisplay().id);
+    const wantedId = String(currentDisplay().id);
     const sources = await desktopCapturer.getSources({ types: ['screen'] });
-    const source = sources.find((s) => s.display_id === primaryId) ?? sources[0];
+    const source = sources.find((s) => s.display_id === wantedId) ?? sources[0];
     callback(source ? { video: source } : {});
   });
 }
@@ -182,5 +204,8 @@ if (!app.requestSingleInstanceLock()) {
     createMainWindow();
   });
 
-  app.on('before-quit', () => releaseAllInput());
+  app.on('before-quit', () => {
+    releaseAllInput();
+    abortAll();
+  });
 }

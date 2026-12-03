@@ -15,6 +15,11 @@
     video { width: 100%; height: 100%; object-fit: contain; display: block; outline: none; background: #202020; }
     .overlay { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
     .overlay .card { width: 380px; }
+    .body { flex: 1; min-height: 0; display: flex; }
+    .side { width: 300px; flex-shrink: 0; border-left: 1px solid var(--stroke); border-top: 1px solid var(--stroke); background: var(--layer); display: flex; flex-direction: column; gap: 10px; padding: 14px; overflow-y: auto; }
+    .side .chat-log { max-height: none; flex: 1; min-height: 120px; }
+    .drop { position: absolute; inset: 12px; border: 2px dashed #8ab4e0; border-radius: 8px; background: rgba(0, 95, 184, 0.12); color: #fff; display: flex; align-items: center; justify-content: center; font-size: 16px; pointer-events: none; }
+    .select { height: 32px; padding: 0 8px; border: 1px solid var(--stroke); border-radius: 4px; background: #fbfbfb; }
     .statusbar { height: 28px; flex-shrink: 0; display: flex; align-items: center; gap: 20px; padding: 0 14px; border-top: 1px solid var(--stroke); font-size: 12px; color: var(--text-2); }
   </style>
 </head>
@@ -34,6 +39,15 @@
       <button class="btn subtle" id="btn-ctrl-esc" title="Mở Start">Win</button>
       <button class="btn subtle" id="btn-alt-tab">Alt+Tab</button>
       <button class="btn subtle" id="btn-task-mgr" title="Mở Task Manager">Ctrl+Shift+Esc</button>
+      <span class="sep" aria-hidden="true"></span>
+      <label class="hidden" id="screen-wrap" style="display: flex; align-items: center; gap: 6px">
+        <span class="caption">Màn hình</span>
+        <select class="select" id="screen-select" aria-label="Chọn màn hình"></select>
+      </label>
+      <button class="btn subtle hidden" id="btn-clipboard" title="Gửi clipboard máy này sang máy kia">Gửi clipboard</button>
+      <button class="btn subtle hidden" id="btn-file">Gửi file</button>
+      <input type="file" id="file-input" multiple hidden />
+      <button class="btn subtle" id="btn-chat" aria-pressed="false">Chat <span id="chat-badge" class="caption"></span></button>
       <span style="flex: 1"></span>
       <button class="btn subtle" id="btn-fullscreen" aria-label="Toàn màn hình" title="Toàn màn hình (F11)">
         <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.1" aria-hidden="true"><path d="M1.5 5.5v-4h4M10.5 1.5h4v4M14.5 10.5v4h-4M5.5 14.5h-4v-4"/></svg>
@@ -41,8 +55,10 @@
       <button class="btn danger" id="btn-disconnect">Ngắt kết nối</button>
     </div>
 
-    <div class="stage">
+    <div class="body">
+    <div class="stage" style="flex: 1; min-width: 0">
       <video id="video" autoplay playsinline muted></video>
+      <div class="drop hidden" id="drop">Thả file vào đây để gửi sang máy kia</div>
       <div class="overlay" id="overlay">
         <div class="card">
           <h2 id="overlay-title">Đang kết nối…</h2>
@@ -52,6 +68,16 @@
           </div>
         </div>
       </div>
+    </div>
+    <aside class="side hidden" id="side">
+      <div class="row"><h2 style="font-size: 14px">Chat</h2><span class="caption" id="paused-note"></span></div>
+      <div class="chat-log" id="chat-log" aria-live="polite"></div>
+      <form class="row" id="chat-form" autocomplete="off">
+        <input class="input" id="chat-input" placeholder="Nhắn cho máy kia…" style="flex: 1; min-width: 0" aria-label="Tin nhắn" />
+        <button class="btn" type="submit">Gửi</button>
+      </form>
+      <div id="transfers" class="transfers"></div>
+    </aside>
     </div>
 
     <div class="statusbar">

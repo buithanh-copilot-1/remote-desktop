@@ -73,6 +73,12 @@ Vercel đóng WebSocket khi function chạy hết thời gian tối đa (mặc �
 ### 5. App Windows
 Mở app → **Cài đặt** → dán `wss://<project-server>.vercel.app/api/ws` → Lưu.
 
+## Kiểm tra
+
+```bash
+npm test   # mô phỏng truyền file: nguyên vẹn, bị sửa, bị mất khối
+```
+
 ## Đóng gói file cài đặt Windows
 
 ```bash
@@ -83,18 +89,23 @@ Chạy lệnh này **trên Windows** (nut-js có phần native). Bản chưa ký
 
 ## Đã làm / còn mở
 
-Đã có (MVP, Giai đoạn 0–4 trong kế hoạch):
+Đã có (Giai đoạn 0–5 trong kế hoạch):
 - [x] ID cố định, mật khẩu tạm, challenge–response, khóa khi sai nhiều lần
 - [x] Hộp thoại chấp nhận, banner đang bị điều khiển, tạm dừng, ngắt kết nối, lịch sử phiên
 - [x] Chia sẻ màn hình chính, điều khiển chuột/phím, phím tắt nhanh (Win, Alt+Tab, Task Manager)
 - [x] Chế độ chỉ xem, thống kê kết nối (độ trễ, FPS, Mbps, P2P hay relay)
 - [x] Web viewer cho điện thoại: Chạm / Touchpad, chụm để phóng to, thanh phím đặc biệt, phím Ctrl/Alt/Win giữ được
 - [x] Signaling trên Vercel + Upstash, TURN của Cloudflare
+- [x] **Chat** hai chiều trong phiên (máy được điều khiển: thẻ "Đang được điều khiển" ở cửa sổ chính, nút Chat trên banner)
+- [x] **Đồng bộ clipboard** (chữ): app Windows tự đồng bộ hai chiều; trên điện thoại dùng hai nút "Dán sang máy tính" / "Chép từ máy tính"
+- [x] **Gửi file** từ máy điều khiển (Windows: nút Gửi file hoặc kéo thả; điện thoại: bảng Công cụ). File lưu ở `Downloads\RemoteDesk`, tên file được làm sạch, kiểm tra CRC32, tối đa 4 GB
+- [x] **Chọn màn hình** khi máy có nhiều màn hình; tọa độ chuột đúng cả khi các màn hình có mức scale khác nhau
+- [x] Mỗi quyền (chuột/phím, clipboard, nhận file) bật/tắt riêng trong hộp thoại chấp nhận
 
 Việc còn mở (cần thử trên Windows thật):
-- [ ] **Tọa độ trên màn hình scale 125%/150%**: kiểm tra `toPhysical()` trong `apps/desktop/src/main/input.ts`.
+- [ ] **Tọa độ trên màn hình scale 125%/150%**: đã chuyển sang `screen.dipToScreenPoint`, cần thử thực tế (`toPhysical()` trong `apps/desktop/src/main/input.ts`).
 - [ ] **Gõ tiếng Việt từ điện thoại** (`{ t: 'text' }`) đang dùng `keyboard.type()` của nut-js; nếu ký tự có dấu không ra, cần viết thêm native addon gọi `SendInput` với `KEYEVENTF_UNICODE`.
-- [ ] Clipboard, truyền file, chọn màn hình khi có nhiều màn hình (Giai đoạn 5).
+- [ ] Gửi file theo chiều ngược lại (từ máy được điều khiển sang máy điều khiển), clipboard dạng ảnh.
 - [ ] Ký số bộ cài, auto-update (Giai đoạn 6).
 - [ ] Windows service để điều khiển màn hình khóa và UAC (sau MVP).
 
